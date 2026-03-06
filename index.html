@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Base Gas Tracker</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'SF Mono', 'Monaco', monospace; 
+            background: #0d0d0d; 
+            color: #00ff88; 
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .container { text-align: center; max-width: 500px; }
+        h1 { color: #0052ff; font-size: 1.8rem; margin-bottom: 30px; }
+        .gas-display { 
+            background: #1a1a2e; 
+            border-radius: 12px; 
+            padding: 30px;
+            border: 1px solid #333;
+        }
+        .gas { font-size: 2.5rem; margin: 20px 0; font-weight: bold; }
+        .gas-wei { font-size: 1rem; color: #666; }
+        .price-row { display: flex; justify-content: space-between; margin: 15px 0; padding: 10px 0; border-top: 1px solid #333; }
+        .price-label { color: #666; }
+        .price-value { color: #00fff5; }
+        .update { color: #666; font-size: 0.8rem; margin-top: 20px; }
+        .loading { color: #ffe600; }
+        .error { color: #ff2d63; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⛽ Base Gas Tracker</h1>
+        <div class="gas-display">
+            <div id="gas" class="loading">Loading...</div>
+            <div class="price-row">
+                <span class="price-label">ETH Price</span>
+                <span class="price-value" id="eth-price">--</span>
+            </div>
+            <div class="price-row">
+                <span class="price-label">Fast Fee (21k gas)</span>
+                <span class="price-value" id="fee-fast">--</span>
+            </div>
+            <div class="price-row">
+                <span class="price-label">Transfer (85k gas)</span>
+                <span class="price-value" id="fee-transfer">--</span>
+            </div>
+            <p class="update">Updated: <span id="time">--</span></p>
+        </div>
+    </div>
+
+    <script>
+        const BASE_RPC = 'https://mainnet.base.org';
+        
+        async function fetchGas() {
+            try {
+                // Get Base gas price
+                const gasRes = await fetch(BASE_RPC, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        jsonrpc: '2.0',
+                        method: 'eth_gasPrice',
+                        params: [],
+                        id: 1
+                    })
+                });
+                const gasData = await gasRes.json();
+                const gasWei = parseInt(gasData.result, 16);
+                const gasGwei = gasWei / 1e9;
+                
+                // Get ETH price
+                let ethPrice = 0;
+                try {
+                    const priceRes = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd');
+                    const priceData = await priceRes.json();
+                    ethPrice = priceData.ethereum.usd;
+                } catch(e) {
+                    // Fallback to Coinbase
+                    const cbRes = await fetch('https://api.coinbase.com/v2/prices/ETH-USD/spot');
+                    const cbData = await cbRes.json();
+                    ethPrice = parseFloat(cbData.data.amount);
+                }
+                
+                // Calculate fees
+                const fastFee = (gasGwei * 1e9 * 21000 / 1e18) * ethPrice;
+                const transferFee = (gasGwei * 1e9 * 85000 / 1e18) * ethPrice;
+                
+                // Update UI
+                document.getElementById('gas').innerHTML = gasGwei.toFixed(4) + '<span class="gas-wei"> gwei</span>';
+                document.getElementById('gas').className = 'gas';
+                document.getElementById('eth-price').textContent = '$' + ethPrice.toFixed(2);
+                document.getElementById('fee-fast').textContent = '$' + fastFee.toFixed(2);
+                document.getElementById('fee-transfer').textContent = '$' + transferFee.toFixed(2);
+                document.getElementById('time').textContent = new Date().toLocaleString();
+                
+            } catch(error) {
+                document.getElementById('gas').innerText = 'API Error';
+                document.getElementById('gas').className = 'error';
+            }
+        }
+        
+        fetchGas();
+        setInterval(fetchGas, 30000);
+    </script>
+    <div style="text-align:center;margin-top:40px;padding:20px;border-top:1px solid #333;">
+        <p style="color:#666;margin-bottom:10px;">Support this tool</p>
+        <a href="https://basescan.org/address/0x42266e6012020f1dA7e87C047e12f0474B35B1F6" target="_blank" 
+           style="background:#0052ff;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;display:inline-block;">
+            💰 Donate USDC
+        </a>
+    </div>
+</body>
+</html>
